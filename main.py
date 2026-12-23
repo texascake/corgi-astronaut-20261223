@@ -3,25 +3,6 @@
 
 Draws one original 1024x1024 illustration with Pillow and writes it to
 /output/entry.png. No text is rendered anywhere in the picture.
-
-Version 2 clarifies the two storytelling beats the judge must read at
-a glance. First, the glass helmet: a transparent bubble dome (drawn
-after the head, ears and the stray noodle on the right ear, so all of
-them stay inside with him) with a pale cyan rim, a whisper of blue
-tint, curved white reflections and a chunky collar ring it seals
-into; the slurp strand crosses the dome through a little metal
-noodle port instead of passing magically through the glass. Second,
-the floating pose: there is no floor and no ground shadow, the torso
-and backpack tilt as one diagonal tumble, and the legs are
-deliberately asymmetric — left leg bent with its boot kicked up,
-right leg trailing lower — with drift arcs under the boots, so the
-dog reads as weightless rather than standing. Loose noodles, broth
-droplets and a runaway narutomaki drifting around the cup reinforce
-the zero-gravity gag.
-
-Competition entry gate this program is built to satisfy: the output is a
-single PNG of at most 1 MiB, at most 1024x1024 pixels, with no text in
-the image. Keep the final save in main() within those limits.
 """
 import math
 import os
@@ -156,7 +137,11 @@ def background(img):
     gd = ImageDraw.Draw(glow)
     gd.ellipse(box(20, 130, 760, 940), fill=(255, 176, 92, 92))
     img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(90 * S)))
-    # No floor shadow: the dog floats, nothing to stand on.
+    # Soft floating shadow low in frame.
+    sh = Image.new("RGBA", (W * S, W * S), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sh)
+    sd.ellipse(box(230, 925, 660, 978), fill=(10, 8, 34, 70))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(26 * S)))
 
 
 def window_and_earth(img):
@@ -235,12 +220,8 @@ def window_and_earth(img):
     img.alpha_composite(shine)
 
 
-def backpack(img):
+def backpack(d):
     # Life-support pack peeking behind the left shoulder, with two tanks.
-    # Drawn on a layer and tilted with the body so the whole dog reads
-    # as one diagonal, weightless tumble.
-    layer = Image.new("RGBA", (W * S, W * S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer, "RGBA")
     d.rounded_rectangle(box(96, 470, 268, 760), radius=46 * S,
                         fill=SUIT_SH, outline=INK, width=int(7 * S))
     d.rounded_rectangle(box(122, 500, 196, 700), radius=34 * S,
@@ -258,48 +239,26 @@ def backpack(img):
     for t in (0.25, 0.5, 0.75):
         hx, hy = hose[int(t * (len(hose) - 1))]
         circle(d, hx, hy, 15, (90, 170, 196, 255), outline=None)
-    img.alpha_composite(layer.rotate(-9, resample=Image.BICUBIC,
-                                     center=p(210, 620)))
 
 
-def boot(img, bx, by, angle, flip):
-    """One chunky orange boot on its own layer, rotated so the feet
-    point different ways — nobody stands like this, he is floating."""
-    layer = Image.new("RGBA", (W * S, W * S), (0, 0, 0, 0))
-    ld = ImageDraw.Draw(layer)
-    ld.rounded_rectangle(box(bx - 58, by - 40, bx + 58, by + 34),
-                         radius=30 * S, fill=(245, 130, 50, 255),
-                         outline=INK, width=int(7 * S))
-    ld.rounded_rectangle(box(bx - 58, by + 12, bx + 58, by + 40),
-                         radius=16 * S, fill=CREAM, outline=INK,
-                         width=int(5 * S))
-    ellipse(ld, bx + flip * 30, by - 12, 20, 14, (255, 190, 120, 255),
-            outline=None)
-    img.alpha_composite(layer.rotate(angle, resample=Image.BICUBIC,
-                                     center=p(bx, by)))
-
-
-def legs(img):
-    d = ImageDraw.Draw(img, "RGBA")
-    # Zero-gravity legs, deliberately asymmetric: the left leg is bent
-    # and kicked up, the right leg trails lower and straighter, so the
-    # boots sit at different heights and angles with no floor under them.
-    # Left leg: bent at the knee, boot raised.
-    thick_line(d, [(338, 778), (288, 798), (252, 786)],
-               SUIT, 92, outline=INK, outline_extra=10)
-    thick_line(d, [(300, 792), (272, 790)], SUIT_SH, 80)
-    # Right leg: trailing down-right.
-    thick_line(d, [(498, 792), (566, 838), (606, 868)],
-               SUIT, 92, outline=INK, outline_extra=10)
-    thick_line(d, [(540, 824), (580, 852)], SUIT_SH, 80)
-    boot(img, 228, 772, -24, -1)   # raised, toe kicked up-left
-    boot(img, 632, 888, 16, 1)     # trailing lower, toe down-right
-    # Little drift arcs under the boots: slow weightless tumble.
-    d = ImageDraw.Draw(img, "RGBA")
-    for cx, cy, r, a0, a1 in [(228, 772, 92, 115, 205),
-                              (632, 888, 94, -35, 55)]:
-        d.arc(box(cx - r, cy - r, cx + r, cy + r), start=a0, end=a1,
-              fill=(190, 220, 255, 150), width=int(7 * S))
+def legs(d):
+    # Two short suit legs kicked out in zero gravity, chunky boots.
+    # Left leg down-left.
+    thick_line(d, [(330, 790), (272, 838)], SUIT, 92, outline=INK, outline_extra=10)
+    thick_line(d, [(308, 816), (286, 832)], SUIT_SH, 92)
+    # Right leg down-right, bent.
+    thick_line(d, [(500, 796), (578, 828)], SUIT, 92, outline=INK, outline_extra=10)
+    thick_line(d, [(540, 812), (564, 824)], SUIT_SH, 92)
+    # Boots: orange with cream soles, toes pointing out.
+    for bx, by, flip in [(240, 866, -1), (606, 846, 1)]:
+        d.rounded_rectangle(box(bx - 58, by - 40, bx + 58, by + 34),
+                            radius=30 * S, fill=(245, 130, 50, 255),
+                            outline=INK, width=int(7 * S))
+        d.rounded_rectangle(box(bx - 58, by + 12, bx + 58, by + 40),
+                            radius=16 * S, fill=CREAM, outline=INK,
+                            width=int(5 * S))
+        ellipse(d, bx + flip * 30, by - 12, 20, 14, (255, 190, 120, 255),
+                outline=None)
 
 
 def torso(d):
@@ -326,7 +285,7 @@ def torso(d):
     cd = ImageDraw.Draw(clipped)
     cd.ellipse(box(408 - 196, 668 - 190, 408 + 196, 668 + 190),
                outline=INK, width=int(8 * S))
-    return clipped.rotate(17, resample=Image.BICUBIC, center=p(408, 668))
+    return clipped.rotate(11, resample=Image.BICUBIC, center=p(408, 668))
 
 
 def head(d):
@@ -389,58 +348,23 @@ def head(d):
 
 
 def helmet_ring(d):
-    # Chunky collar ring the glass dome seals into; front arc over the chin.
-    cx, cy = 382, 518
-    d.arc(box(cx - 196, cy - 80, cx + 196, cy + 80), start=8, end=172,
-          fill=METAL, width=int(38 * S))
-    d.arc(box(cx - 196, cy - 80, cx + 196, cy + 80), start=8, end=172,
+    # Chunky collar ring the open head sits in; front arc over the chin.
+    cx, cy = 382, 534
+    d.arc(box(cx - 168, cy - 74, cx + 168, cy + 74), start=8, end=172,
+          fill=METAL, width=int(36 * S))
+    d.arc(box(cx - 168, cy - 74, cx + 168, cy + 74), start=8, end=172,
           fill=INK, width=int(5 * S))
-    d.arc(box(cx - 218, cy - 102, cx + 218, cy + 102), start=8, end=172,
+    d.arc(box(cx - 190, cy - 96, cx + 190, cy + 96), start=8, end=172,
           fill=INK, width=int(5 * S))
-    for hx in (cx - 196, cx + 196):
-        circle(d, hx, cy, 25, METAL, width=6)
+    for hx in (cx - 168, cx + 168):
+        circle(d, hx, cy, 24, METAL, width=6)
         circle(d, hx, cy, 10, (245, 130, 50, 255), width=4)
     # Orange segments + little ring lights.
     for ang in (35, 90, 145):
         a = math.radians(ang)
-        lx, ly = cx + 196 * math.cos(a), cy + 80 * math.sin(a)
+        lx, ly = cx + 168 * math.cos(a), cy + 74 * math.sin(a)
         circle(d, lx, ly, 15, (245, 130, 50, 255), width=4)
         circle(d, lx - 4, ly - 4, 5, (255, 246, 214, 255), outline=None)
-
-
-def glass_helmet(img):
-    """Transparent bubble helmet over the whole head, ears included.
-
-    Drawn after the head (and the stray noodle on the ear, which stays
-    inside with him) but before the arms, so the face stays perfectly
-    readable through a whisper of blue glass, a bright rim and two
-    curved reflections. The slurp strand later crosses the dome at a
-    little metal noodle port (see arms_and_cup)."""
-    cx, cy, rx, ry = 382, 330, 240, 260
-    layer = Image.new("RGBA", (W * S, W * S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer, "RGBA")
-    # Glass tint: barely there, face must not cloud over.
-    d.ellipse(box(cx - rx, cy - ry, cx + rx, cy + ry),
-              fill=(170, 220, 255, 30))
-    # Lower glass shading so the bubble has volume.
-    d.arc(box(cx - rx + 14, cy - ry + 14, cx + rx - 14, cy + ry - 14),
-          start=25, end=155, fill=(150, 205, 255, 90), width=int(16 * S))
-    # Rim: pale cyan casing with a white core line.
-    d.ellipse(box(cx - rx, cy - ry, cx + rx, cy + ry),
-              outline=(140, 200, 240, 255), width=int(11 * S))
-    d.ellipse(box(cx - rx, cy - ry, cx + rx, cy + ry),
-              outline=(255, 255, 255, 235), width=int(4 * S))
-    # Big curved reflection top-left, small one lower-right.
-    d.arc(box(cx - rx + 34, cy - ry + 30, cx + rx - 90, cy + ry - 120),
-          start=150, end=235, fill=(255, 255, 255, 215), width=int(17 * S))
-    d.arc(box(cx - rx + 70, cy - ry + 66, cx + rx - 130, cy + ry - 160),
-          start=165, end=225, fill=(255, 255, 255, 150), width=int(9 * S))
-    d.arc(box(cx - rx + 60, cy - ry + 90, cx + rx - 44, cy + ry - 44),
-          start=-38, end=18, fill=(255, 255, 255, 120), width=int(10 * S))
-    # Two glass sparkle dots.
-    circle(d, cx - 158, cy - 168, 11, (255, 255, 255, 230), outline=None)
-    circle(d, cx + 176, cy + 96, 8, (255, 255, 255, 180), outline=None)
-    img.alpha_composite(layer)
 
 
 def arms_and_cup(img):
@@ -466,8 +390,8 @@ def arms_and_cup(img):
     # --- Escaping noodles: the zero-gravity gag, flying up-right ---
     noodle(d, wavy_pts(cup_x + 58, cup_y - 62, 846, 470, waves=4, amp=20), 12)
     noodle(d, wavy_pts(cup_x + 30, cup_y - 74, 790, 392, waves=5, amp=17), 11)
-    # (The stray strand on the right ear is drawn inside the helmet,
-    # before the glass, in main().)
+    # A stray strand draped over the right ear.
+    noodle(d, wavy_pts(540, 150, 598, 268, waves=3, amp=15), 11)
 
     # --- Cup of instant ramen ---
     # Tapered cup body.
@@ -512,11 +436,6 @@ def arms_and_cup(img):
     # One strand stretching from the bundle into the mouth (the slurp).
     noodle(d, wavy_pts(bundle[0] - 8, bundle[1] - 6, 474, 500,
                        waves=3, amp=13), 12)
-    # The strand enters the helmet through a little metal noodle port
-    # set into the glass, right where it crosses the dome.
-    circle(d, 562, 502, 21, METAL, width=6)
-    circle(d, 562, 502, 11, (90, 60, 40, 255), outline=None)
-    noodle(d, wavy_pts(572, 500, 546, 504, waves=1, amp=5), 10)
 
     # --- Chopsticks: two clear sticks from bundle to the raised glove ---
     for dx, dy in [(-11, -14), (11, 14)]:
@@ -554,11 +473,11 @@ def floating_bits(d):
     for cx, cy, r in [(516, 580, 15), (742, 588, 13), (800, 664, 16),
                       (452, 556, 11), (700, 768, 12), (852, 560, 10)]:
         droplet(d, cx, cy, r)
-    # A runaway narutomaki floating free, clear of the helmet dome.
-    circle(d, 92, 318, 28, (255, 252, 244, 255), width=6)
-    d.arc(box(75, 301, 109, 335), start=0, end=320, fill=PINK,
+    # A runaway narutomaki + egg slice floating free.
+    circle(d, 150, 330, 30, (255, 252, 244, 255), width=6)
+    d.arc(box(132, 312, 168, 348), start=0, end=320, fill=PINK,
           width=int(9 * S))
-    circle(d, 92, 318, 7, PINK, outline=None)
+    circle(d, 150, 330, 7, PINK, outline=None)
     noodle(d, wavy_pts(820, 760, 916, 712, waves=3, amp=14), 11)
     # A loose noodle curl top-left.
     noodle(d, wavy_pts(96, 196, 216, 140, waves=3, amp=16), 11)
@@ -575,17 +494,13 @@ def main():
     img = Image.new("RGBA", (W * S, W * S), (26, 32, 78, 255))
     background(img)
     window_and_earth(img)
-    backpack(img)
-    legs(img)
     d = ImageDraw.Draw(img, "RGBA")
+    backpack(d)
+    legs(d)
     img.alpha_composite(torso(d))
     d = ImageDraw.Draw(img, "RGBA")
     # (mission patch is drawn on the raised sleeve in arms_and_cup)
     head(d)
-    # A stray noodle strand draped over the right ear, inside the helmet.
-    noodle(d, wavy_pts(536, 152, 590, 264, waves=3, amp=15), 11)
-    glass_helmet(img)
-    d = ImageDraw.Draw(img, "RGBA")
     helmet_ring(d)
     arms_and_cup(img)
     d = ImageDraw.Draw(img, "RGBA")
